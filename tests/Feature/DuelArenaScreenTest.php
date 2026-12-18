@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DuelPhase;
+use App\Models\CoinFlip;
 use App\Models\Duel;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -129,7 +130,7 @@ it('advances the turn from the arena', function () {
         ->and($duel->fresh()->active_seat)->toBe(1);
 });
 
-it('draws a first player from the current duel and shows the auxiliary result', function () {
+it('draws a first player from the current duel and shows the auxiliary result in a modal', function () {
     $duel = Duel::startWith([['name' => 'Ana'], ['name' => 'Bruno']]);
 
     $screen = Native::visit('/duel/'.$duel->id)->tap('Sorteio');
@@ -138,8 +139,27 @@ it('draws a first player from the current duel and shows the auxiliary result', 
 
     expect($drawn)->toBeIn(['Ana', 'Bruno']);
 
-    $screen->assertSee($drawn.' começa.')
-        ->assertSee('O sorteio é apenas um auxílio');
+    $screen->assertSet('showDrawResult', true)
+        ->assertSee($drawn.' começa.')
+        ->assertSee('O sorteio é apenas um auxílio')
+        ->tap('OK')
+        ->assertSet('showDrawResult', false)
+        ->assertSet('firstPlayerDrawn', null)
+        ->assertDontSee($drawn.' começa.');
+});
+
+it('closes the draw result with OK without leaving the card on the arena', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Sorteio')
+        ->assertSee('Ana começa.')
+        ->tap('OK')
+        ->assertDontSee('Ana começa.');
+
+    Native::visit('/duel/'.$duel->id)
+        ->assertDontSee('Ana começa.')
+        ->assertSet('showDrawResult', false);
 });
 
 it('persists the haptic feedback preference and vibrates after a life point change', function () {
@@ -310,6 +330,98 @@ it('rejects an unknown calculator operation without changing life points', funct
 
     expect($ana->fresh()->life_points)->toBe(8000)
         ->and($ana->lifePointEvents()->count())->toBe(0);
+});
+
+it('types digits into the calculator display', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->call('appendCalculatorDigit', 1)
+        ->call('appendCalculatorDigit', 5)
+        ->call('appendCalculatorDigit', 0)
+        ->call('appendCalculatorDigit', 0)
+        ->assertSet('calculatorInput', '1500')
+        ->assertSee('1.500');
+});
+
+it('appends a double zero and ignores leading zeros', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->call('appendCalculatorDigit', 0)
+        ->call('appendCalculatorDigit', 0)
+        ->call('appendCalculatorDigit', 5)
+        ->call('appendCalculatorDigit', 0)
+        ->call('appendCalculatorDigit', 0)
+        ->assertSet('calculatorInput', '500');
+});
+
+it('backspaces and clears the calculator input', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    $screen = Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->call('appendCalculatorDigit', 1)
+        ->call('appendCalculatorDigit', 2)
+        ->call('appendCalculatorDigit', 3)
+        ->call('backspaceCalculatorInput')
+        ->assertSet('calculatorInput', '12');
+
+    $screen->call('clearCalculatorInput')
+        ->assertSet('calculatorInput', '');
+});
+
+it('caps the calculator input at six digits', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    $screen = Native::visit('/duel/'.$duel->id)->tap('Calc');
+
+    foreach ([1, 2, 3, 4, 5, 6, 7] as $digit) {
+        $screen->call('appendCalculatorDigit', $digit);
+    }
+
+    $screen->assertSet('calculatorInput', '123456');
+});
+
+it('fills the calculator input from a preset', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->call('applyCalculatorPreset', 2000)
+        ->assertSet('calculatorInput', '2000')
+        ->assertSee('2.000');
+});
+
+it('previews the result for each calculator operation', function (string $operation, string $expected) {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->set('calculatorInput', '1500')
+        ->set('calculatorOperation', $operation)
+        ->assertSee($expected);
+})->with([
+    'add' => ['add', '9.500'],
+    'subtract' => ['subtract', '6.500'],
+    'set' => ['set', '1.500'],
+]);
+
+it('applies a value entered on the calculator keypad', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+    $ana = $duel->duelPlayers()->sole();
+
+    Native::visit('/duel/'.$duel->id)
+        ->tap('Calc')
+        ->call('appendCalculatorDigit', 1)
+        ->call('appendCalculatorDigit', 5)
+        ->call('appendCalculatorDigit', 0)
+        ->call('appendCalculatorDigit', 0)
+        ->tap('Aplicar');
+
+    expect($ana->fresh()->life_points)->toBe(9500);
 });
 
 it('refuses to change a player from another duel', function () {
@@ -495,4 +607,44 @@ it('turns haptics off when the device refuses to vibrate after a change', functi
     expect($screen->get('hapticFeedbackEnabled'))->toBeFalse()
         ->and(Setting::read('duel.feedback.haptics'))->toBe('0')
         ->and($duel->duelPlayers()->sole()->fresh()->life_points)->toBe(7000);
+});
+
+it('offers finalizar duelo in the arena options menu', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)->assertSee('Finalizar Duelo');
+});
+
+it('asks for confirmation before finishing the duel', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    $screen = Native::visit('/duel/'.$duel->id)
+        ->call('requestFinish')
+        ->assertSet('showFinishConfirm', true)
+        ->assertSee('Finalizar Duelo?');
+
+    $screen->call('cancelFinish');
+
+    expect(Duel::find($duel->id))->not->toBeNull();
+});
+
+it('does not finish the duel without confirmation', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+
+    Native::visit('/duel/'.$duel->id)->call('finishDuel');
+
+    expect(Duel::find($duel->id))->not->toBeNull();
+});
+
+it('finishes the duel after confirmation and returns home', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+    $duel->flipCoin();
+
+    Native::visit('/duel/'.$duel->id)
+        ->call('requestFinish')
+        ->call('finishDuel')
+        ->assertReplacedWith('/');
+
+    expect(Duel::find($duel->id))->toBeNull()
+        ->and(CoinFlip::where('duel_id', $duel->id)->count())->toBe(0);
 });

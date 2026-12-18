@@ -2,6 +2,7 @@
 
 namespace App\NativeComponents;
 
+use App\DeviceClock;
 use App\Models\Duel;
 use App\Models\Setting;
 use Illuminate\View\View;
@@ -54,6 +55,7 @@ class DiceTools extends NativeComponent
         $frame = $rolling ? intdiv($elapsed, self::FRAME_MS) : 0;
 
         return view('native.dice-tools', [
+            'clock' => app(DeviceClock::class),
             'history' => $this->duel->diceRolls()->latest()->limit(10)->get(),
             'lastRoll' => $lastRoll,
             'rolling' => $rolling,

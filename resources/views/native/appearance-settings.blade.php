@@ -69,7 +69,7 @@
 
     <native:modal :visible="$showRemoveConfirm" @dismiss="cancelRemoveWallpaper">
         <native:column class="w-full gap-3 p-4">
-            <native:text class="text-lg font-bold">Remover o papel de parede?</native:text>
+            <native:text class="text-lg font-bold text-theme-on-surface">Remover o papel de parede?</native:text>
             <native:text class="text-theme-on-surface-variant">
                 A imagem será apagada do dispositivo.
             </native:text>

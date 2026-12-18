@@ -159,14 +159,36 @@ it('stores the turn and phase triggers of a reminder', function () {
         ->and($reminder->trigger_phase)->toBe(DuelPhase::End->value);
 });
 
-it('completes and deletes a reminder', function () {
+it('deletes a reminder after confirmation', function () {
     $duel = Duel::startWith([['name' => 'Ana']]);
     $reminder = $duel->reminders()->create(['name' => 'Lembrete']);
 
     Native::visit('/duel/'.$duel->id.'/reminders')
-        ->press('delete('.$reminder->id.')');
+        ->press('requestDelete('.$reminder->id.')')
+        ->assertSee('Excluir lembrete?')
+        ->tap('Excluir');
 
     expect($duel->reminders()->count())->toBe(0);
+});
+
+it('keeps the reminder when deletion is cancelled', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+    $reminder = $duel->reminders()->create(['name' => 'Lembrete']);
+
+    Native::visit('/duel/'.$duel->id.'/reminders')
+        ->press('requestDelete('.$reminder->id.')')
+        ->tap('Cancelar');
+
+    expect($duel->reminders()->count())->toBe(1);
+});
+
+it('does not delete a reminder without a confirmation target', function () {
+    $duel = Duel::startWith([['name' => 'Ana']]);
+    $duel->reminders()->create(['name' => 'Lembrete']);
+
+    Native::visit('/duel/'.$duel->id.'/reminders')->call('deleteReminder');
+
+    expect($duel->reminders()->count())->toBe(1);
 });
 
 it('marks a reminder as completed', function () {

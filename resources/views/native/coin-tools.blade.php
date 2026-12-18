@@ -28,7 +28,7 @@
             </native:stack>
 
             @unless ($flipping)
-                <native:text class="text-theme-on-surface-variant">{{ $lastFlip->created_at->format('H:i:s') }}</native:text>
+                <native:text class="text-theme-on-surface-variant">{{ $clock->format($lastFlip->created_at, 'H:i:s') }}</native:text>
             @endunless
         </native:column>
     @endif
@@ -49,7 +49,7 @@
                 <native:list-item
                     native:key="flip-{{ $flip->id }}"
                     :headline="$flip->result === 'heads' ? 'Cara' : 'Coroa'"
-                    :supporting="$flip->created_at->format('H:i:s')"
+                    :supporting="$clock->format($flip->created_at, 'H:i:s')"
                 />
             @endforeach
         </native:list>

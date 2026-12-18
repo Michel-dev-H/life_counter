@@ -17,7 +17,7 @@ paths:
 - **Versões instaladas:** Laravel 13 · PHP 8.5 · `nativephp/mobile` 4.7 · `nativephp/mobile-ui` 0.9 · `nativephp/mobile-camera` 1.1. Confirme com `composer show --direct` antes de usar API de memória.
 - **Runtime:** `NATIVEPHP_RUNTIME_MODE=persistent`, `NATIVEPHP_APP_VERSION=DEBUG`. Rollback é trocar para `classic` no `.env` — não é o modo de desenvolvimento.
 - **Chrome:** cada família de tela tem seu grupo. Destinos de primeiro nível em `Route::nativeGroup(TabsLayout::class, …)`; telas empilhadas em `Route::nativeGroup(StackLayout::class, …)`. Não misture `->layout()` por rota com grupo — o padrão é grupo. Layouts vivem em `app/Layouts` (não em `app/NativeComponents`, que o `native:validate` exige que sejam telas).
-- **Fonte de verdade:** `docs/nativephp-refactor/decisions.md` (D1–D29) e `docs/pendencias/`. Em conflito com anotação antiga de `docs/tarefas/`, vale a decisão.
+- **Fonte de verdade:** `docs/nativephp-refactor/decisions.md` (D1–D30) e `docs/pendencias/`. Em conflito com anotação antiga de `docs/tarefas/`, vale a decisão.
 
 ## 2. Onde consultar antes de inventar markup
 
@@ -66,6 +66,8 @@ O vendor lê `PHP_SAPI` internamente (`NativeServiceProvider.php`) e o processo 
 ```
 
 `@dismiss` precisa executar o mesmo caminho do botão Cancelar (limpar estado/validação). Ação destrutiva pede confirmação — padrão de referência em `appearance-settings.blade.php`.
+
+O modal **fica sempre montado**; só `:visible` muda. Não envolva `native:modal` em `@if`: no device o modal inserido na árvore apenas no toque não aparece, e o botão parece não fazer nada (observado em 2026-11-25). Conteúdo com valores nulos usa `$x?->name`.
 
 ### R7 — `#[Poll]` é custo, não default
 

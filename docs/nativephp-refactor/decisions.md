@@ -355,3 +355,11 @@ Documentação de referência: <https://nativephp.com/docs/mobile/4> (mesma majo
 **Série antiga.** `docs/tarefas/001–034` fica preservada como histórico, com banner no `README.md`, sem ser atualizada nem apagada. As decisões deste arquivo prevalecem sobre qualquer anotação antiga.
 
 **Regras.** `.ai/rules/nativephp-docs.md` foi reescrito para o EDGE atual e mapeado no `.ai/rules/index.md`, incluindo a tabela de "histórico superado — não seguir".
+
+## D30 — Nenhum arquivamento: duelo em uso ou excluído
+
+**Contexto.** O backlog previa arquivar/expurgar duelos por idade (AR-3, MO-3). O app é ferramenta de mesa, não acervo: manter duelos antigos e seus lançamentos só engorda o banco sem uso.
+
+**Decisão.** Não existe arquivamento nem estado "finalizado" persistido. Um duelo ou está em uso, ou é excluído. A exclusão — swipe em Duelos Recentes ou "Finalizar Duelo" na Arena — apaga o duelo e, em cascata, jogadores do duelo, eventos de PV, dados, moedas e lembretes. Nenhuma exclusão acontece sem confirmação explícita do usuário.
+
+**Consequências.** AR-3 vira fora de escopo; MO-3 passa a ser atendida pela exclusão do duelo; DR-4 não pode exibir "finalizado", e a lista de Duelos Recentes mostra apenas duelos em andamento.

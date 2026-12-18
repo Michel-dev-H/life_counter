@@ -13,6 +13,7 @@ use Illuminate\View\View;
 use InvalidArgumentException;
 use Native\Mobile\Attributes\Poll;
 use Native\Mobile\Edge\Concerns\ValidatesInput;
+use Native\Mobile\Edge\Layouts\Builders\NavAction;
 use Native\Mobile\Edge\NativeComponent;
 use Native\Mobile\Facades\Device;
 
@@ -40,8 +41,15 @@ class DuelArena extends NativeComponent
 
     public ?string $firstPlayerDrawn = null;
 
+    public bool $showDrawResult = false;
+
+    public bool $showFinishConfirm = false;
+
     /** @var array<int, string> */
     public const CALCULATOR_OPERATIONS = ['add', 'subtract', 'set'];
+
+    /** @var array<int, int> */
+    public const CALCULATOR_PRESETS = [500, 1000, 2000, 4000];
 
     /** @var array<int, array{value: string, label: string}> */
     public const CALCULATOR_OPERATION_LABELS = [
@@ -148,6 +156,54 @@ class DuelArena extends NativeComponent
         }
 
         $this->calculatorOperation = $operation;
+    }
+
+    /**
+     * Append a digit to the calculator display.
+     *
+     * Leading zeros are dropped, and the display holds at most six digits so
+     * the value never exceeds DuelPlayer::MAX_LIFE_POINTS.
+     */
+    public function appendCalculatorDigit(int $digit): void
+    {
+        if ($digit < 0 || $digit > 9) {
+            return;
+        }
+
+        $candidate = ltrim($this->calculatorInput.$digit, '0');
+
+        if ($candidate === '') {
+            $candidate = '0';
+        }
+
+        if (strlen($candidate) > 6) {
+            return;
+        }
+
+        $this->calculatorInput = $candidate;
+    }
+
+    public function backspaceCalculatorInput(): void
+    {
+        $this->calculatorInput = substr($this->calculatorInput, 0, -1);
+
+        if ($this->calculatorInput === '') {
+            $this->calculatorInput = '';
+        }
+    }
+
+    public function clearCalculatorInput(): void
+    {
+        $this->calculatorInput = '';
+    }
+
+    public function applyCalculatorPreset(int $value): void
+    {
+        if ($value < DuelPlayer::MIN_LIFE_POINTS || $value > DuelPlayer::MAX_LIFE_POINTS) {
+            return;
+        }
+
+        $this->calculatorInput = (string) $value;
     }
 
     /**
@@ -307,6 +363,13 @@ class DuelArena extends NativeComponent
         }
 
         $this->firstPlayerDrawn = $players->random()->name;
+        $this->showDrawResult = true;
+    }
+
+    public function dismissDrawResult(): void
+    {
+        $this->showDrawResult = false;
+        $this->firstPlayerDrawn = null;
     }
 
     public function toggleTimer(): void
@@ -402,6 +465,13 @@ class DuelArena extends NativeComponent
             'turnOwner' => $this->duel->turnOwnerLabel(),
             'timerRemaining' => $this->duel->formattedTimerRemaining(),
             'timerRunning' => $this->duel->isTimerRunning(),
+            'finishMenu' => [
+                NavAction::make('finish')
+                    ->label('Finalizar Duelo')
+                    ->icon(ios: 'trash', android: 'delete')
+                    ->destructive()
+                    ->press('requestFinish'),
+            ],
             'lastEvent' => $this->duel->lifePointEvents()
                 ->with('duelPlayer')
                 ->whereNull('undone_at')
@@ -415,7 +485,37 @@ class DuelArena extends NativeComponent
             'playerAccents' => self::playerAccentOptions(),
             'playerIcons' => self::playerIconOptions(),
             'calculatorOperations' => self::CALCULATOR_OPERATION_LABELS,
+            'calculatorPresets' => self::CALCULATOR_PRESETS,
+            'calculatorDisplay' => $this->calculatorInput === ''
+                ? '0'
+                : number_format((int) $this->calculatorInput, 0, ',', '.'),
+            'calculatorPreview' => $this->calculatorPreview(),
         ]);
+    }
+
+    /**
+     * The life point total the current calculator input would produce.
+     */
+    private function calculatorPreview(): ?int
+    {
+        if ($this->calculatorPlayerId === null || $this->calculatorInput === '') {
+            return null;
+        }
+
+        $player = $this->duel->duelPlayers->firstWhere('id', $this->calculatorPlayerId);
+
+        if ($player === null) {
+            return null;
+        }
+
+        $value = (int) $this->calculatorInput;
+
+        return match ($this->calculatorOperation) {
+            'add' => min(DuelPlayer::MAX_LIFE_POINTS, $player->life_points + $value),
+            'subtract' => max(DuelPlayer::MIN_LIFE_POINTS, $player->life_points - $value),
+            'set' => $value,
+            default => null,
+        };
     }
 
     private function player(int $playerId): DuelPlayer
@@ -515,9 +615,25 @@ class DuelArena extends NativeComponent
             $this->addError('hapticFeedback', 'Vibração indisponível neste ambiente; a preferência foi desativada.');
         }
     }
-    
+
+    public function requestFinish(): void
+    {
+        $this->showFinishConfirm = true;
+    }
+
+    public function cancelFinish(): void
+    {
+        $this->showFinishConfirm = false;
+    }
+
     public function finishDuel(): void
     {
-         $this->duel->finishDuel();    
+        if (! $this->showFinishConfirm) {
+            return;
+        }
+
+        $this->showFinishConfirm = false;
+        $this->replace('/');
+        $this->duel->delete();
     }
 }

@@ -68,7 +68,7 @@
                 <native:list-item
                     native:key="roll-{{ $roll->id }}"
                     :headline="implode(' · ', $roll->results)"
-                    :supporting="$roll->created_at->format('H:i:s')"
+                    :supporting="$clock->format($roll->created_at, 'H:i:s')"
                     :trailingText="(string) $roll->total"
                 />
             @endforeach

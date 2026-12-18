@@ -17,7 +17,7 @@ Sorteio de cara ou coroa dentro da partida (013): lançar, ver o último resulta
 - Placar do duelo via `Duel::coinFlipCounts()` — duas queries `count()` por render (`Duel.php:363-369`).
 - Histórico: 20 últimos lançamentos; "último" consultado separadamente (`CoinTools.php:25-30`).
 - View: botão "Lançar" fixo no topo, destaque do último resultado, linha Cara/Coroa/Total e `<native:list class="w-full flex-1">` fora de `scroll-view` (`resources/views/native/coin-tools.blade.php:1-36`).
-- Resultado é `heads`/`tails` no banco e traduzido para "Cara"/"Coroa" na view (`:7`, `:30`).
+- Resultado é `heads`/`tails` no banco e traduzido para "Cara"/"Coroa" na view (`:7`, `:30`); o horário do último lançamento e do histórico usa `App\DeviceClock` no fuso do aparelho (G-7).
 - Sem `#[Poll]`: a tela não se atualiza sozinha (não precisa, só muda por ação local).
 
 ## 3. Pendências
@@ -26,7 +26,7 @@ Sorteio de cara ou coroa dentro da partida (013): lançar, ver o último resulta
 |---|---|---|---|---|
 | MO-1 | Limpar histórico de lançamentos | 019, 021 | Ação que apaga os lançamentos do duelo, com confirmação, sem zerar o placar de outro duelo | Pendente |
 | MO-2 | Histórico limitado a 20 sem "ver mais" | observado 2026-11-17 | Decidir entre limite fixo, paginação ou lista completa com rolagem | Pendente |
-| MO-3 | Sem retenção: lançamentos crescem indefinidamente | 021 | Política de expurgo/arquivamento definida junto com AR-3, aplicada também a `coin_flips` | Pendente |
+| MO-3 | Sem retenção: lançamentos crescem indefinidamente | 021; D30 | Coberto pela exclusão do duelo (DR-2/AR-11): lançamentos de moeda somem em cascata com o duelo; não há expurgo separado | Pendente |
 | MO-4 | Placar custa duas queries `count()` a cada render | observado 2026-11-17 | Placar em uma consulta agregada (ou cache no componente) sem mudar o resultado | Pendente |
 | MO-5 | Histórico não diferencia "lançamento do jogador X" | 019 | Registrar autor do lançamento quando o histórico unificado (AR-2) existir; hoje não há coluna de jogador | Pendente |
 | MO-6 | Sem teste de persistência entre sessões | observado 2026-11-17 | Teste garantindo que lançamentos e placar sobrevivem a reabrir o duelo | Pendente |
@@ -73,3 +73,5 @@ Decisões: D5, D17, D21, D27, D28. Ver `docs/nativephp-refactor/decisions.md`.
 | 2026-11-17 | auditoria | Arquivo criado a partir do código atual e da tarefa 013 | leitura de código | 7 pendências abertas |
 | 2026-11-17 | correção | `native:list` retirado de dentro do `scroll-view` (crash de altura infinita no Compose) | `php artisan test --compact tests/Feature/NativeListLayoutTest.php` | verde; validação no device pendente |
 | 2026-11-19 | implementação | Animação nativa 2D da moeda (círculo girando com `rotate` e `native:poll` de 90 ms por ~600 ms, face com `content-transition`); resultado continua vindo de `Duel::flipCoin()` | `php artisan test --compact`, `php artisan native:validate`, `vendor/bin/phpstan analyse` | verde; validação no device pendente |
+| 2026-11-24 | registro | MO-3 ajustada por D30: retenção coberta pela exclusão do duelo (DR-2/AR-11), sem expurgo separado | leitura de código | pendência aberta |
+| 2026-11-25 | implementação | G-7 nesta tela: horário do último lançamento e do histórico passa a usar `App\DeviceClock` (fuso do aparelho, fallback `config('app.timezone')`) | `php artisan test --compact tests/Feature/DateTimeDisplayTest.php`, `php artisan test --compact` | 3/3 novos e 184/184 na suíte; validação no device pendente |

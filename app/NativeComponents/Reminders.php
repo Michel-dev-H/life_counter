@@ -18,6 +18,8 @@ class Reminders extends NativeComponent
 
     public bool $showForm = false;
 
+    public ?int $confirmingDeleteId = null;
+
     public string $name = '';
 
     public string $description = '';
@@ -112,9 +114,24 @@ class Reminders extends NativeComponent
         $reminder->update(['completed' => ! $reminder->completed]);
     }
 
-    public function delete(int $reminderId): void
+    public function requestDelete(int $reminderId): void
     {
-        $this->reminder($reminderId)->delete();
+        $this->confirmingDeleteId = $reminderId;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->confirmingDeleteId = null;
+    }
+
+    public function deleteReminder(): void
+    {
+        if ($this->confirmingDeleteId === null) {
+            return;
+        }
+
+        $this->reminder($this->confirmingDeleteId)->delete();
+        $this->confirmingDeleteId = null;
     }
 
     public function render(): View
@@ -125,6 +142,9 @@ class Reminders extends NativeComponent
             'reminders' => $this->duel->reminders()->orderBy('completed')->orderBy('created_at')->get(),
             'highlightedIds' => $highlighted,
             'phases' => DuelPhase::cases(),
+            'confirmingReminder' => $this->confirmingDeleteId === null
+                ? null
+                : $this->duel->reminders()->find($this->confirmingDeleteId),
         ]);
     }
 

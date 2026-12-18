@@ -15,7 +15,7 @@
                     :trailingBadges="in_array($reminder->id, $highlightedIds, true) ? [['icon' => 'flag', 'color' => '#D6B56D']] : []"
                     trailingIconButton="trash"
                     trailing-a11y-label="Excluir lembrete {{ $reminder->name }}"
-                    on-trailing-press="delete({{ $reminder->id }})"
+                    on-trailing-press="requestDelete({{ $reminder->id }})"
                 />
             @endforeach
         </native:list>
@@ -23,7 +23,7 @@
 
     <native:modal :visible="$showForm" @dismiss="closeForm">
         <native:column class="w-full gap-3 p-4">
-            <native:text class="text-lg font-bold">Novo lembrete</native:text>
+            <native:text class="text-lg font-bold text-theme-on-surface">Novo lembrete</native:text>
 
             <native:outlined-text-input
                 class="w-full"
@@ -75,6 +75,20 @@
             <native:row class="w-full gap-2">
                 <native:button label="Cancelar" variant="ghost" class="flex-1" @press="closeForm" />
                 <native:button label="Salvar" variant="primary" class="flex-1" @press="save" />
+            </native:row>
+        </native:column>
+    </native:modal>
+
+    <native:modal :visible="$confirmingReminder !== null" @dismiss="cancelDelete">
+        <native:column class="w-full gap-3 p-4">
+            <native:text class="text-lg font-bold text-theme-on-surface">Excluir lembrete?</native:text>
+            <native:text class="text-theme-on-surface-variant">
+                "{{ $confirmingReminder?->name }}" será apagado permanentemente.
+            </native:text>
+
+            <native:row class="w-full gap-2">
+                <native:button label="Cancelar" variant="ghost" class="flex-1" @press="cancelDelete" />
+                <native:button label="Excluir" variant="destructive" class="flex-1" @press="deleteReminder" />
             </native:row>
         </native:column>
     </native:modal>

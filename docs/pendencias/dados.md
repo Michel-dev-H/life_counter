@@ -16,7 +16,7 @@ Rolagem de dados dentro do duelo (012): escolher quantidade, lançar, ver o tota
 - `DiceTools::roll()` limita a quantidade entre 1 e 10 e delega a `Duel::rollDice()` (`app/NativeComponents/DiceTools.php:20-27`).
 - Histórico: 10 últimos lançamentos; "último" consultado separadamente (`:32-33`).
 - View: quantidade + botão no topo, último resultado em destaque, histórico em `<native:list class="w-full flex-1">` (`resources/views/native/dice-tools.blade.php`).
-- Linha do histórico mostra resultados e horário, com o total como `trailingText`.
+- Linha do histórico mostra resultados e horário, com o total como `trailingText`; o horário é formatado por `App\DeviceClock` no fuso do aparelho (G-7), a partir do `created_at` em UTC.
 - Persistência em `dice_rolls` por duelo.
 
 ## 3. Pendências
@@ -70,3 +70,4 @@ Decisões: D5, D17, D21, D27, D28. Ver `docs/nativephp-refactor/decisions.md`.
 | 2026-11-17 | auditoria | Arquivo criado a partir do código atual e da tarefa 012 | leitura de código | 5 pendências abertas |
 | 2026-11-17 | correção | `native:list` retirado de dentro do `scroll-view` (crash de altura infinita) | `php artisan test --compact tests/Feature/NativeListLayoutTest.php` | verde; validação no device pendente |
 | 2026-11-19 | implementação | Animação nativa 2D dos dados (pips com `rect`/`circle`, `rotate`/`scale` e `native:poll` de 90 ms por ~600 ms); resultado continua vindo de `Duel::rollDice()` | `php artisan test --compact`, `php artisan native:validate`, `vendor/bin/phpstan analyse` | verde; validação no device pendente |
+| 2026-11-25 | implementação | G-7 nesta tela: horário do último lançamento e do histórico passa a usar `App\DeviceClock` (fuso do aparelho, fallback `config('app.timezone')`) | `php artisan test --compact tests/Feature/DateTimeDisplayTest.php`, `php artisan test --compact` | 3/3 novos e 184/184 na suíte; validação no device pendente |

@@ -2,6 +2,7 @@
 
 namespace App\NativeComponents;
 
+use App\DeviceClock;
 use App\Models\Duel;
 use App\Models\Setting;
 use Illuminate\View\View;
@@ -46,6 +47,7 @@ class CoinTools extends NativeComponent
         $face = $flipping ? $this->flippingFace($frame) : $lastFlip?->result;
 
         return view('native.coin-tools', [
+            'clock' => app(DeviceClock::class),
             'counts' => $this->duel->coinFlipCounts(),
             'history' => $this->duel->coinFlips()->latest()->limit(20)->get(),
             'lastFlip' => $lastFlip,
